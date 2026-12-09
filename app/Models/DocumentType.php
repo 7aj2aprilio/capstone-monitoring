@@ -24,7 +24,7 @@ class DocumentType extends Model
         'RKS Administrasi',
         'Surat Penetapan',
         'BAPP/BAUT/BAST/Berita Acara Lainnya',
-        'Surat Kesangupan',
+        'Surat Kesanggupan',
         'Invoice',
         'Tagihan Mitra',
         'JIB',

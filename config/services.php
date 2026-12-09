@@ -28,6 +28,14 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Layanan AI (OCR Tesseract + IndoBERT), lihat docs/PRD.md
+    'ai' => [
+        'url' => rtrim((string) env('AI_SERVICE_URL', 'http://127.0.0.1:8001'), '/'),
+        'key' => env('AI_SERVICE_KEY'),
+        'timeout' => (int) env('AI_SERVICE_TIMEOUT', 60),
+        'low_confidence' => (float) env('AI_LOW_CONFIDENCE', 0.5),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

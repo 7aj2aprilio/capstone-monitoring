@@ -1,0 +1,12 @@
+# Tambahan untuk pelatihan & evaluasi (lokal/Colab)
+-r requirements.txt
+datasets==3.2.0
+accelerate==1.2.1
+scikit-learn==1.6.0
+matplotlib==3.10.0
+jiwer==3.0.5
+pytest==8.3.4
+httpx==0.28.1
+# Opsional untuk compare_ocr.py:
+# paddlepaddle==2.6.2
+# paddleocr==2.9.1

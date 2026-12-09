@@ -1,0 +1,13 @@
+.venv
+.env
+__pycache__
+*.pyc
+.pytest_cache
+data
+notebooks
+reports
+training
+models/indobert
+models/_zip_cache
+models/_checkpoints
+*.zip

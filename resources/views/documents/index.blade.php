@@ -220,7 +220,12 @@
                         @php $status = $document->currentStatus(); $statusClassName = $statusClass($status); @endphp
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td>{{ $document->received_at?->format('d/m/Y') ?? '-' }}</td>
+                            <td>
+                                {{ $document->received_at?->format('d/m/Y') ?? '-' }}
+                                @if ($document->received_at && $document->received_at->format('H:i:s') !== '00:00:00')
+                                    <br><small style="color: var(--muted);">{{ $document->received_at->format('H:i') }}</small>
+                                @endif
+                            </td>
                             <td>{{ $document->document_number }}</td>
                             <td>{{ $document->subject }}</td>
                             <td>{{ $document->documentType?->name ?? '-' }}</td>

@@ -17,6 +17,7 @@ class Document extends Model
     protected $fillable = [
         'document_number',
         'received_at',
+        'document_date',
         'subject',
         'document_type_id',
         'sender_unit_id',
@@ -29,6 +30,7 @@ class Document extends Model
     {
         return [
             'received_at' => 'datetime',
+            'document_date' => 'date',
         ];
     }
 

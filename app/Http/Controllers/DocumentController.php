@@ -8,10 +8,13 @@ use App\Models\DocumentType;
 use App\Models\DocumentWorkflow;
 use App\Models\Notification;
 use App\Models\Unit;
+use App\Services\AiExtractionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -175,6 +178,7 @@ class DocumentController extends Controller
         $validated = $request->validate([
             'document_number' => ['required', 'string', 'max:255', 'unique:documents,document_number'],
             'received_at' => ['nullable', 'date'],
+            'document_date' => ['nullable', 'date'],
             'subject' => ['required', 'string', 'max:255'],
             'document_type_id' => ['required', 'exists:document_types,id'],
             'initial_pic' => ['required', 'string', 'max:255'],
@@ -187,6 +191,7 @@ class DocumentController extends Controller
             $document = Document::create([
                 'document_number' => $validated['document_number'],
                 'received_at' => $receivedAt,
+                'document_date' => $validated['document_date'] ?? null,
                 'subject' => $validated['subject'],
                 'document_type_id' => $validated['document_type_id'],
                 'sender_unit_id' => $userUnit->id,
@@ -230,6 +235,30 @@ class DocumentController extends Controller
         return redirect()
             ->route('documents.create')
             ->with('status', 'Dokumen berhasil dibuat dan workflow pertama sudah tercatat.');
+    }
+
+    /**
+     * Usulan isi form dari lampiran (OCR + IndoBERT). Tidak menyimpan apa pun.
+     */
+    public function aiExtract(Request $request, AiExtractionService $ai): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
+        ], [
+            'file.required' => 'File lampiran wajib dipilih.',
+            'file.max' => 'Ukuran file melebihi batas 10 MB.',
+            'file.mimes' => 'Format file tidak didukung. Gunakan PDF, JPG, atau PNG.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'invalid_file',
+                'message' => $validator->errors()->first('file'),
+            ], 422);
+        }
+
+        return response()->json($ai->extract($request->file('file')));
     }
 
     public function show(Document $document): View

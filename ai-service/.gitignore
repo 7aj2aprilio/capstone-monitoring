@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*
+!data/.gitkeep
+models/indobert/
+models/_checkpoints/
+.env
+models/_zip_cache/

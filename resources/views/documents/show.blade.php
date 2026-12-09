@@ -317,7 +317,7 @@
             </div>
             <div class="document-info">
                 <div class="info-section-heading">DOKUMEN</div>
-                <div class="info-label">Tanggal Masuk</div><div class="info-value">{{ $document->received_at?->format('d M Y') }}</div>
+                <div class="info-label">Tanggal Masuk</div><div class="info-value">{{ $document->received_at?->format($document->received_at->format('H:i:s') === '00:00:00' ? 'd M Y' : 'd M Y H:i') }}</div>
                 <div class="info-label">Jenis Dokumen</div><div class="info-value">{{ $document->documentType?->name }}</div>
                 <div class="info-label">Unit Pengirim</div><div class="info-value">{{ $document->senderUnit?->name }}</div>
                 <div class="info-label">PIC Awal</div><div class="info-value">{{ $document->initial_pic }}</div>
