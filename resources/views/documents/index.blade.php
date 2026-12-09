@@ -84,7 +84,7 @@
         .monitoring-table th:nth-child(13), .monitoring-table td:nth-child(13) { width: 8%; }
         .monitoring-table th:nth-child(14), .monitoring-table td:nth-child(14) { width: 9%; }
         .monitoring-table .table-actions .button { flex: 0 0 auto; white-space: nowrap; }
-        .monitoring-table td { padding: 13px 12px; }
+        .monitoring-table td { padding: 13px 12px; overflow-wrap: anywhere; word-break: break-word; vertical-align: top; }
         .monitoring-table td:nth-child(13) { overflow-wrap: break-word; word-break: normal; line-height: 1.45; }
         .monitoring-table .table-actions { white-space: nowrap; }
         .monitoring-table tbody tr:nth-child(even) { background: #fafafa; }
