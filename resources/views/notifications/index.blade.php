@@ -84,11 +84,12 @@
                     @php $selectedNotificationType = $filters['type'] ?? ''; @endphp
                     <input type="hidden" name="type" id="notificationType" value="{{ $selectedNotificationType }}">
                     <div class="notification-compact-select" data-notification-select data-input-id="notificationType">
-                        <button type="button" class="notification-compact-trigger" aria-haspopup="listbox" aria-expanded="false"><span data-notification-label>{{ $selectedNotificationType === 'DOCUMENT_DISPOSITION' ? 'Disposisi Dokumen' : ($selectedNotificationType === 'DOCUMENT_RETURNED' ? 'Dokumen dikembalikan' : 'Semua jenis') }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                        <button type="button" class="notification-compact-trigger" aria-haspopup="listbox" aria-expanded="false"><span data-notification-label>{{ \App\Models\Notification::TYPE_LABELS[$selectedNotificationType] ?? 'Semua jenis' }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
                         <div class="notification-compact-options" role="listbox">
                             <button type="button" class="notification-compact-option {{ $selectedNotificationType === '' ? 'is-selected' : '' }}" data-value="" role="option">Semua jenis</button>
-                            <button type="button" class="notification-compact-option {{ $selectedNotificationType === 'DOCUMENT_DISPOSITION' ? 'is-selected' : '' }}" data-value="DOCUMENT_DISPOSITION" role="option">Disposisi Dokumen</button>
-                            <button type="button" class="notification-compact-option {{ $selectedNotificationType === 'DOCUMENT_RETURNED' ? 'is-selected' : '' }}" data-value="DOCUMENT_RETURNED" role="option">Dokumen dikembalikan</button>
+                            @foreach (\App\Models\Notification::TYPE_LABELS as $typeValue => $typeLabel)
+                                <button type="button" class="notification-compact-option {{ $selectedNotificationType === $typeValue ? 'is-selected' : '' }}" data-value="{{ $typeValue }}" role="option">{{ $typeLabel }}</button>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -131,6 +132,22 @@
                             : null;
                         $isUnread = ! $notification->isRead();
                         $isDisposition = $notification->type === 'DOCUMENT_DISPOSITION';
+                        $typeLabel = \App\Models\Notification::TYPE_LABELS[$notification->type] ?? 'Notifikasi';
+                        $badgeClass = match ($notification->type) {
+                            'DOCUMENT_DISPOSITION' => 'on-process',
+                            'DOCUMENT_APPROVED' => 'approved',
+                            'DOCUMENT_REJECTED' => 'rejected',
+                            'DOCUMENT_COMPLETED' => 'success',
+                            default => 'return',
+                        };
+                        $summaryText = match ($notification->type) {
+                            'DOCUMENT_DISPOSITION' => 'Dokumen menunggu konfirmasi penerimaan.',
+                            'DOCUMENT_RETURNED' => 'Dokumen dikembalikan.',
+                            'DOCUMENT_APPROVED' => 'Dokumen Anda disetujui.',
+                            'DOCUMENT_REJECTED' => 'Dokumen Anda ditolak.',
+                            'DOCUMENT_COMPLETED' => 'Dokumen Anda telah diselesaikan.',
+                            default => $notificationMessage,
+                        };
                     @endphp
                     <article class="notification-item {{ $isUnread ? 'unread' : '' }}">
                         <div class="notification-row">
@@ -140,14 +157,12 @@
                                         <span class="notification-dot" aria-hidden="true"></span>
                                         <span class="visually-hidden">Belum dibaca</span>
                                     @endif
-                                    <span class="badge {{ $isDisposition ? 'on-process' : 'return' }}">
-                                        {{ $isDisposition ? 'Disposisi dokumen' : 'Dokumen dikembalikan' }}
-                                    </span>
+                                    <span class="badge {{ $badgeClass }}">{{ $typeLabel }}</span>
                                     <time datetime="{{ $notification->created_at->toIso8601String() }}">{{ $notification->created_at->format('H:i') }}</time>
                                 </div>
 
                                 <div class="notification-message">
-                                    {{ $isDisposition ? 'Dokumen menunggu konfirmasi penerimaan.' : 'Dokumen dikembalikan.' }}
+                                    {{ $summaryText }}
                                 </div>
 
                                 <div class="notification-data">

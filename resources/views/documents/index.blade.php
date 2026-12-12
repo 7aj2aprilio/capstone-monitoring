@@ -252,7 +252,9 @@
                             <td>
                                 <div class="table-actions">
                                     <a class="button small" href="{{ route('documents.show', $document) }}">Detail</a>
-                                    <a class="button secondary small" href="{{ route('documents.edit', $document) }}">Edit</a>
+                                    @if($document->canBeEditedBy(auth()->user()))
+                                        <a class="button secondary small" href="{{ route('documents.edit', $document) }}">Edit</a>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

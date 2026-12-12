@@ -120,6 +120,8 @@ class DocumentController extends Controller
 
     public function edit(Document $document): View
     {
+        abort_unless($document->canBeEditedBy(auth()->user()), 403, "Anda tidak berwenang mengubah dokumen ini. Hanya unit pengirim ({$document->senderUnit?->name}) yang dapat mengubahnya.");
+
         $documentTypeOrder = array_flip(DocumentType::DEFAULT_NAMES);
         $unitOrder = array_flip(Unit::DEFAULT_NAMES);
 
@@ -140,12 +142,15 @@ class DocumentController extends Controller
 
     public function update(Request $request, Document $document): RedirectResponse
     {
+        abort_unless($document->canBeEditedBy(auth()->user()), 403, "Anda tidak berwenang mengubah dokumen ini. Hanya unit pengirim ({$document->senderUnit?->name}) yang dapat mengubahnya.");
+
         $receivedAtInput = $request->input('received_at');
         $receivedAt = (!empty($receivedAtInput) && strtotime($receivedAtInput) !== false) ? $receivedAtInput : $document->received_at;
 
         $validated = $request->validate([
             'document_number' => ['required', 'string', 'max:255', Rule::unique('documents', 'document_number')->ignore($document->id)],
             'received_at' => ['nullable', 'date'],
+            'document_date' => ['nullable', 'date'],
             'subject' => ['required', 'string', 'max:255'],
             'document_type_id' => ['required', 'exists:document_types,id'],
             'initial_pic' => ['required', 'string', 'max:255'],
@@ -155,6 +160,7 @@ class DocumentController extends Controller
         $document->update([
             'document_number' => $validated['document_number'],
             'received_at' => $receivedAt,
+            'document_date' => $validated['document_date'] ?? null,
             'subject' => $validated['subject'],
             'document_type_id' => $validated['document_type_id'],
             'initial_pic' => $validated['initial_pic'],
@@ -168,9 +174,17 @@ class DocumentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Akun dengan unit selalu memakai unitnya sendiri. Akun tanpa unit wajib
+        // memilih Unit Pengirim di form (pilihan ini memang ditampilkan di form).
         $userUnit = auth()->user()->unit;
-        
-        abort_unless($userUnit, 403, 'Anda tidak memiliki unit yang ditugaskan. Hubungi administrator.');
+
+        if (!$userUnit) {
+            $request->validate(
+                ['sender_unit_id' => ['required', Rule::exists('units', 'id')->where(fn ($q) => $q->whereIn('name', Unit::DEFAULT_NAMES))]],
+                ['sender_unit_id.required' => 'Unit pengirim wajib dipilih.', 'sender_unit_id.exists' => 'Unit pengirim tidak valid.']
+            );
+            $userUnit = Unit::findOrFail($request->input('sender_unit_id'));
+        }
 
         $receivedAtInput = $request->input('received_at');
         $receivedAt = (!empty($receivedAtInput) && strtotime($receivedAtInput) !== false) ? $receivedAtInput : now();
@@ -183,8 +197,25 @@ class DocumentController extends Controller
             'document_type_id' => ['required', 'exists:document_types,id'],
             'initial_pic' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
-            'attachments' => ['nullable', 'array'],
+            'attachments' => ['required', 'array', 'min:1'],
             'attachments.*' => ['file', 'max:10240'],
+        ], [
+            'document_number.required' => 'Nomor dokumen wajib diisi.',
+            'document_number.unique' => 'Nomor dokumen ini sudah terdaftar. Periksa kembali nomor hasil isian otomatis atau gunakan nomor lain.',
+            'document_number.max' => 'Nomor dokumen maksimal 255 karakter.',
+            'received_at.date' => 'Format tanggal masuk tidak valid.',
+            'document_date.date' => 'Format tanggal dokumen tidak valid.',
+            'subject.required' => 'Perihal wajib diisi.',
+            'subject.max' => 'Perihal maksimal 255 karakter.',
+            'document_type_id.required' => 'Jenis dokumen wajib dipilih.',
+            'document_type_id.exists' => 'Jenis dokumen tidak valid.',
+            'initial_pic.required' => 'PIC awal wajib diisi.',
+            'initial_pic.max' => 'PIC awal maksimal 255 karakter.',
+            'attachments.required' => 'Attachment wajib dipilih.',
+            'attachments.min' => 'Attachment wajib dipilih.',
+            'attachments.*.file' => 'File attachment gagal diunggah.',
+            'attachments.*.uploaded' => 'File attachment gagal diunggah (melebihi batas server).',
+            'attachments.*.max' => 'Ukuran tiap file attachment maksimal 10 MB.',
         ]);
 
         $document = DB::transaction(function () use ($request, $validated, $userUnit, $receivedAt) {
@@ -233,8 +264,8 @@ class DocumentController extends Controller
         });
 
         return redirect()
-            ->route('documents.create')
-            ->with('status', 'Dokumen berhasil dibuat dan workflow pertama sudah tercatat.');
+            ->route('documents.show', $document)
+            ->with('status', 'Dokumen berhasil disimpan dan workflow pertama sudah tercatat.');
     }
 
     /**
@@ -436,6 +467,12 @@ class DocumentController extends Controller
             if ($targetUnit) {
                 Notification::createReturnNotification($document, $newWorkflow, $targetUnit);
             }
+        } elseif (in_array($action, ['approved', 'rejected', 'completed'], true)) {
+            Notification::createStatusNotification($document, $newWorkflow, match ($action) {
+                'approved' => 'DOCUMENT_APPROVED',
+                'rejected' => 'DOCUMENT_REJECTED',
+                'completed' => 'DOCUMENT_COMPLETED',
+            });
         }
 
         $message = match ($action) {
@@ -541,6 +578,8 @@ class DocumentController extends Controller
 
     public function storeAttachments(Request $request, Document $document): RedirectResponse
     {
+        abort_unless($document->canAddAttachmentBy(auth()->user()), 403, 'Anda tidak berwenang menambah file pada dokumen ini.');
+
         $validated = $request->validate([
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'max:10240'],
@@ -571,6 +610,8 @@ class DocumentController extends Controller
     {
         $document = $attachment->document;
 
+        abort_unless($attachment->canBeDeletedBy(auth()->user()), 403, 'Anda tidak berwenang menghapus file ini. Hanya pengunggah atau unit pengirim dokumen yang dapat menghapusnya.');
+
         Storage::disk('local')->delete($attachment->file_path);
         $attachment->delete();
 
@@ -581,6 +622,8 @@ class DocumentController extends Controller
 
     public function destroy(Document $document): RedirectResponse
     {
+        abort_unless($document->canBeEditedBy(auth()->user()), 403, 'Anda tidak berwenang menghapus dokumen ini.');
+
         // Delete attachments files from storage
         foreach ($document->attachments as $attachment) {
             Storage::disk('local')->delete($attachment->file_path);

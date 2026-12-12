@@ -280,7 +280,9 @@
             </div>
             <div class="hero-actions">
                 <a class="button secondary" href="{{ route('documents.index') }}">Kembali</a>
-                <a class="button" href="{{ route('documents.edit', $document) }}">Edit dokumen</a>
+                @if($document->canBeEditedBy(auth()->user()))
+                    <a class="button" href="{{ route('documents.edit', $document) }}">Edit dokumen</a>
+                @endif
             </div>
         </div>
     </div>
@@ -445,11 +447,13 @@
                 <div class="panel-title"><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 1 1-2.8-2.8l8.5-8.5"></path></svg></span><div><div class="label">FILE DOKUMEN</div><h3>Lampiran</h3></div></div>
                 <span class="panel-count">{{ $document->attachments->count() }}</span>
             </div>
+            @if($document->canAddAttachmentBy(auth()->user()))
             <form action="{{ route('attachments.store', $document) }}" method="POST" enctype="multipart/form-data" class="attachment-upload">
                 @csrf
                 <div class="attachment-upload-row"><div><label for="attachments">Tambah File</label><input id="attachments" type="file" name="attachments[]" multiple></div><button class="button secondary" type="submit">Upload</button></div>
                 <small class="attachment-help">Multi-file, maks. 10 MB/file. Format: PDF, JPG, PNG, Excel, dll.</small>
             </form>
+            @endif
             <div class="attachment-list">
                 @forelse ($document->attachments as $attachment)
                     <div class="attachment-item">
@@ -457,7 +461,7 @@
                         <div class="attachment-meta">{{ $attachment->file_type ?: 'Tipe tidak diketahui' }} | {{ number_format($attachment->file_size / 1024, 2) }} KB</div>
                         <a href="{{ route('attachments.preview', ['attachment' => $attachment, 'filename' => $attachment->file_name]) }}" target="_blank" class="button secondary small">Preview</a>
                         <a href="{{ route('attachments.download', $attachment) }}" class="button secondary small">Download</a>
-                        <form action="{{ route('attachments.delete', $attachment) }}" method="POST" class="attachment-delete-form" data-confirm-message="Yakin ingin menghapus file ini? File yang dihapus tidak dapat dikembalikan." style="display: inline;">@csrf @method('DELETE')<button type="submit" class="button danger small">Hapus</button></form>
+                        @if($attachment->canBeDeletedBy(auth()->user()))<form action="{{ route('attachments.delete', $attachment) }}" method="POST" class="attachment-delete-form" data-confirm-message="Yakin ingin menghapus file ini? File yang dihapus tidak dapat dikembalikan." style="display: inline;">@csrf @method('DELETE')<button type="submit" class="button danger small">Hapus</button></form>@endif
                     </div>
                 @empty
                     <div class="attachment-empty">Belum ada attachment.</div>

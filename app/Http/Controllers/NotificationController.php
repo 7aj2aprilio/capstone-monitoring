@@ -14,7 +14,8 @@ class NotificationController extends Controller
     public function index(Request $request): View
     {
         $user = auth()->user();
-        
+        Notification::syncPendingForUser($user);
+
         $query = $user->notifications()->with(['document.documentType', 'document.senderUnit', 'documentWorkflow.fromUnit', 'documentWorkflow.toUnit'])->latest();
 
         if ($request->filled('type')) {

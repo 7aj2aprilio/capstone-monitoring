@@ -19,6 +19,17 @@ class Attachment extends Model
         'uploaded_by',
     ];
 
+    /** Hapus lampiran: pengunggah file, atau unit pengirim/pembuat dokumen. */
+    public function canBeDeletedBy(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return (int) $this->uploaded_by === (int) $user->id
+            || (bool) $this->document?->canBeEditedBy($user);
+    }
+
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);

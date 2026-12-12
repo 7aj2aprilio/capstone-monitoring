@@ -41,6 +41,29 @@ class Document extends Model
         });
     }
 
+    /** Edit/hapus dokumen: hanya unit pengirim atau pembuat dokumen. */
+    public function canBeEditedBy(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return (int) $this->created_by === (int) $user->id
+            || ($user->unit_id && (int) $user->unit_id === (int) $this->sender_unit_id);
+    }
+
+    /** Tambah lampiran: unit pengirim/pembuat, atau unit yang sedang memegang dokumen. */
+    public function canAddAttachmentBy(?User $user): bool
+    {
+        if ($this->canBeEditedBy($user)) {
+            return true;
+        }
+
+        $holderUnitId = $this->latestWorkflow?->to_unit_id;
+
+        return $user && $user->unit_id && $holderUnitId && (int) $user->unit_id === (int) $holderUnitId;
+    }
+
     public function documentType(): BelongsTo
     {
         return $this->belongsTo(DocumentType::class);

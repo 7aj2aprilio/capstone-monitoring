@@ -93,6 +93,12 @@
                         @error('received_at') <span class="text-danger">{{ $message }}</span> @enderror
                     </div>
 
+                    <div class="edit-field">
+                        <label for="document_date">Tanggal Dokumen</label>
+                        <input id="document_date" type="date" name="document_date" value="{{ old('document_date', $document->document_date?->format('Y-m-d')) }}" autocomplete="off">
+                        @error('document_date') <span class="text-danger">{{ $message }}</span> @enderror
+                    </div>
+
                     <div class="edit-field full">
                         <label for="subject">Perihal</label>
                         <input id="subject" name="subject" value="{{ old('subject', $document->subject) }}" required>

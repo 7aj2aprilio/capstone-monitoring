@@ -52,6 +52,12 @@
         .ai-status.is-ok { color: #15803D; }
         .ai-spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: ai-spin .8s linear infinite; flex: none; }
         @keyframes ai-spin { to { transform: rotate(360deg); } }
+        .create-form .text-danger { display: block; margin-top: 5px; color: var(--danger, #B91C1C); font-size: 12px; font-weight: 600; }
+        .create-form label .text-danger { display: inline; margin: 0; }
+        .form-error-summary { margin-bottom: 18px; padding: 14px 16px; border: 1px solid #F4C2C2; border-left: 4px solid #DC1F2B; border-radius: 12px; background: #FDECEC; color: #9B1C1C; font-size: 13px; }
+        .form-error-summary strong { display: block; margin-bottom: 6px; font-size: 14px; }
+        .form-error-summary ul { margin: 0; padding-left: 18px; }
+        .create-field.has-error input, .create-field.has-error .compact-select-trigger { border-color: #DC1F2B !important; }
         .ai-classification { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
         .ai-classification .ai-conf { font-weight: 700; color: var(--text); }
         .ai-classification .ai-warn { margin-top: 6px; color: #B45309; }
@@ -116,8 +122,20 @@
                 </div>
             </div>
 
-            <form action="{{ route('documents.store') }}" method="POST" enctype="multipart/form-data" class="create-form">
+            <form action="{{ route('documents.store') }}" method="POST" enctype="multipart/form-data" class="create-form" novalidate>
                  @csrf
+
+                <div class="form-error-summary" id="formErrorSummary" role="alert" tabindex="-1" @if (! $errors->any()) hidden @endif>
+                    <strong>Dokumen belum tersimpan.</strong>
+                    <ul>
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                    @if ($errors->any())
+                        <div style="margin-top: 6px;">Perbaiki isian di atas, lalu <b>pilih ulang file attachment</b> sebelum menyimpan (file tidak ikut tersimpan saat validasi gagal).</div>
+                    @endif
+                </div>
 
                 <div class="create-sender-unit">
                     <label for="sender_unit_id">Unit Pengirim</label>
@@ -147,6 +165,7 @@
                         <label for="attachments">Attachment <span class="text-danger">*</span></label>
                         <input id="attachments" type="file" name="attachments[]" multiple required>
                         <div class="create-help">Multi-file, maksimal 10 MB per file. File PDF/JPG/PNG akan dibaca otomatis oleh AI untuk mengisi formulir.</div>
+                        @error('attachments') <span class="text-danger">{{ $message }}</span> @enderror
                         @error('attachments.*') <span class="text-danger">{{ $message }}</span> @enderror
 
                         <div class="ai-panel" id="aiPanel" hidden aria-live="polite">
@@ -160,8 +179,8 @@
                     </div>
 
                     <div class="create-field" data-ai-field="nomor_dokumen">
-                        <label for="document_number">Nomor Dokumen</label>
-                        <input id="document_number" name="document_number" value="{{ old('document_number') }}" required>
+                        <label for="document_number">Nomor Dokumen <span class="text-danger">*</span></label>
+                        <input id="document_number" name="document_number" value="{{ old('document_number') }}" maxlength="255" required>
                         <div class="ai-hint" hidden></div>
                         @error('document_number') <span class="text-danger">{{ $message }}</span> @enderror
                     </div>
@@ -181,14 +200,14 @@
                     </div>
 
                     <div class="create-field full" data-ai-field="perihal">
-                        <label for="subject">Perihal</label>
-                        <input id="subject" name="subject" value="{{ old('subject') }}" required>
+                        <label for="subject">Perihal <span class="text-danger">*</span></label>
+                        <input id="subject" name="subject" value="{{ old('subject') }}" maxlength="255" required>
                         <div class="ai-hint" hidden></div>
                         @error('subject') <span class="text-danger">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="create-field" data-ai-field="jenis">
-                        <label for="document_type_id">Jenis Dokumen</label>
+                        <label for="document_type_id">Jenis Dokumen <span class="text-danger">*</span></label>
                         <input type="hidden" id="document_type_id" name="document_type_id" value="{{ old('document_type_id') }}">
                         <div class="compact-select" data-compact-select data-input-id="document_type_id">
                             <button type="button" class="compact-select-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -207,7 +226,7 @@
                     </div>
 
                     <div class="create-field">
-                        <label for="initial_pic">PIC Awal</label>
+                        <label for="initial_pic">PIC Awal <span class="text-danger">*</span></label>
                         <input id="initial_pic" name="initial_pic" value="{{ old('initial_pic') }}" required>
                         @error('initial_pic') <span class="text-danger">{{ $message }}</span> @enderror
                     </div>
@@ -240,6 +259,56 @@
 
 @push('scripts')
 <script>
+    // Validasi sebelum kirim: tampilkan semua field yang belum lengkap dengan jelas
+    // (Jenis Dokumen adalah input hidden sehingga tidak dicek browser).
+    (() => {
+        const form = document.querySelector('.create-form');
+        const summary = document.getElementById('formErrorSummary');
+        const submitBtn = form.querySelector('.create-actions button[type="submit"]');
+        const senderUnitPicker = document.querySelector('[data-input-id="sender_unit_id"]');
+        const checks = [
+            ...(senderUnitPicker ? [['sender_unit_id', 'Unit pengirim wajib dipilih.', (el) => el.value !== '']] : []),
+            ['attachments', 'Attachment wajib dipilih.', (el) => el.files && el.files.length > 0],
+            ['document_number', 'Nomor dokumen wajib diisi (tidak ditemukan otomatis oleh AI, silakan isi manual).', (el) => el.value.trim() !== ''],
+            ['subject', 'Perihal wajib diisi.', (el) => el.value.trim() !== ''],
+            ['document_type_id', 'Jenis dokumen wajib dipilih.', (el) => el.value !== ''],
+            ['initial_pic', 'PIC awal wajib diisi.', (el) => el.value.trim() !== ''],
+        ];
+
+        form.addEventListener('submit', (event) => {
+            const missing = [];
+            form.querySelectorAll('.create-field.has-error').forEach((el) => el.classList.remove('has-error'));
+            checks.forEach(([id, message, ok]) => {
+                const el = document.getElementById(id);
+                if (el && !ok(el)) {
+                    missing.push(message);
+                    el.closest('.create-field')?.classList.add('has-error');
+                }
+            });
+
+            if (missing.length) {
+                event.preventDefault();
+                summary.innerHTML = '<strong>Dokumen belum tersimpan. Lengkapi isian berikut:</strong>';
+                const list = document.createElement('ul');
+                missing.forEach((text) => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
+                summary.append(list);
+                summary.hidden = false;
+                summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                summary.focus({ preventScroll: true });
+                return;
+            }
+
+            // Cegah klik ganda selama upload berlangsung.
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan…';
+        });
+
+        // Tombol aktif lagi bila halaman dibuka ulang lewat tombol Back browser.
+        window.addEventListener('pageshow', () => { submitBtn.disabled = false; submitBtn.textContent = 'Simpan Dokumen'; });
+
+        if (!summary.hidden) summary.scrollIntoView({ block: 'center' });
+    })();
+
     document.querySelectorAll('[data-compact-select]').forEach((select) => {
         const trigger = select.querySelector('.compact-select-trigger');
         const input = document.getElementById(select.dataset.inputId);
